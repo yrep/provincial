@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { setContext } from 'svelte';
+  import { writable } from 'svelte/store';
+  import { breadcrumbContext, type FestivalBreadcrumb } from '$lib/utils/breadcrumbs';
   import Header from '$lib/components/Header.svelte';
   import Footer from '$lib/components/Footer.svelte';
   import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
@@ -6,6 +9,7 @@
   import '../app.css';
 
   let { children } = $props();
+  setContext(breadcrumbContext, writable<FestivalBreadcrumb>(null));
 </script>
 
 <svelte:head>

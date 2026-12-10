@@ -1,33 +1,49 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { onMount } from 'svelte';
+  import { getContext } from 'svelte';
+  import type { Writable } from 'svelte/store';
+  import { breadcrumbContext, type FestivalBreadcrumb } from '$lib/utils/breadcrumbs';
+  import { festivalPlainText, formatFestivalDate } from '$lib/utils/festival-display';
   import { getFestivalById } from '$lib/api/festivals';
   import type { Festival } from '$lib/types';
 
   let festival = $state<Festival | null>(null);
   let loading = $state(true);
 
-  function formatDate(dateStr?: string): string {
-    if (!dateStr) return 'N/A';
-    const date = new Date(dateStr);
-    if (isNaN(date.getTime())) return 'N/A';
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const year = date.getFullYear();
-    return `${day}.${month}.${year}`;
-  }
+  const detail = getContext<Writable<FestivalBreadcrumb>>(breadcrumbContext);
 
-  onMount(async () => {
+  $effect(() => {
     const id = page.params.id;
-    if (id) {
-      try {
-        festival = await getFestivalById(id);
-      } catch (e) {
-        console.error('Failed to load festival', e);
-      } finally {
-        loading = false;
-      }
+    let active = true;
+    festival = null;
+    loading = true;
+    detail.set(null);
+
+    if (!id) {
+      loading = false;
+      return;
     }
+
+    getFestivalById(id).then((record) => {
+      if (!active) return;
+      festival = {
+        ...record,
+        about: festivalPlainText(record.about),
+        address: festivalPlainText(record.address),
+        awards: festivalPlainText(record.awards),
+        rules: festivalPlainText(record.rules)
+      };
+      detail.set({ id, label: record.name });
+    }).catch((e) => {
+      if (active) console.error('Failed to load festival', e);
+    }).finally(() => {
+      if (active) loading = false;
+    });
+
+    return () => {
+      active = false;
+      detail.update((current) => current?.id === id ? null : current);
+    };
   });
 </script>
 
@@ -49,7 +65,10 @@
           <p><span class="font-semibold">Country:</span> {festival.country}</p>
           <p><span class="font-semibold">City:</span> {festival.city}</p>
           <p><span class="font-semibold">Founded:</span> {festival.year_founded}</p>
-          <p><span class="font-semibold">Start date:</span> {formatDate(festival.start_date)}</p>
+          <p><span class="font-semibold">Start date:</span> {formatFestivalDate(festival.start_date)}</p>
+          {#if festival.end_date && formatFestivalDate(festival.end_date) !== 'N/A'}
+            <p><span class="font-semibold">End date:</span> {formatFestivalDate(festival.end_date)}</p>
+          {/if}
           {#if festival.website}
             <p><span class="font-semibold">Website:</span> <a href={festival.website} target="_blank" class="link link-primary">{festival.website}</a></p>
           {/if}
